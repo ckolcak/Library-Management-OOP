@@ -111,7 +111,3 @@ The other menu options work without a key. Data is saved to `main.db` in the dir
 ## AI usage
 
 The interactive menu in `main.cpp` was written with AI (Claude). All other source files, including the architecture, database layer, business rules and API client, were written by hand. This README was also drafted with AI.
-
-## Status
-
-This was a learning project and is no longer actively developed.
