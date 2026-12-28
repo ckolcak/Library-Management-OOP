@@ -1,234 +1,114 @@
-# 📚 Library Management System
+# Library Management System
 
-A C++-based Library Management System developed to practice **Object-Oriented Programming, relational databases, API integration, and software architecture**.
+A command-line library management application written in C++17. It stores its data in SQLite and fetches book details from the Google Books API by ISBN.
 
-The project simulates the core operations of a real library system, including book and member management, borrowing and returning books, persistent storage with SQLite, and integration with the Google Books API.
+## Features
 
-## 🚀 Features
+- Add books by ISBN; title, author and category come from the Google Books API
+- Adding an ISBN that already exists increases its stock
+- Add, remove and list members
+- Borrow and return books, with a 14-day loan period
+- Automatic penalty for late returns, charged per started day
+- Pay and list penalties
+- Data persists between runs in a local SQLite database
 
-* 📖 Book management
+### Business rules
 
-  * Add books using only their ISBN (title, author, and category are fetched automatically)
-  * Adding an existing ISBN increases its stock instead of creating a duplicate
-  * Track available stock
-  * Books that are currently borrowed cannot be removed
-* 👤 Member management
+- A member can have only one borrowed book at a time
+- A member with an unpaid penalty cannot borrow
+- A book that is currently borrowed or has unpaid penalties cannot be removed
+- A member with a borrowed book or unpaid penalties cannot be removed
+- Removing a book or member also deletes its past borrow and penalty records
 
-  * Add and remove members
-  * Store member information (ID, name, phone number, e-mail)
-  * Prevent duplicate member IDs
-  * Members with an active borrow cannot be removed
-* 🔄 Borrow & return system
+## Technologies
 
-  * Borrow and return books
-  * One active borrow per member
-  * Due-date tracking (14 days)
-  * Borrow date, due date, and return date are stored for every record
-  * Stock and borrow records are always updated together
-* 🌐 Google Books API integration
-
-  * Search books using ISBN
-  * Retrieve book information from the API
-  * Parse JSON responses using `nlohmann/json`
-  * Explicit handling of HTTP status codes and automatic retries on temporary errors
-* 💾 Data persistence
-
-  * All data is stored in an SQLite database
-  * Data is kept between program executions
-  * Multi-step operations run inside transactions
-* 🏗️ Object-Oriented architecture
-
-  * Separation of responsibilities between classes
-  * Encapsulation
-  * Composition
-  * Classes designed around specific system responsibilities
-
-## 🛠️ Technologies
-
-* **C++17**
-* **OOP**
-* **SQLite3** — persistent storage
-* **libcurl** — HTTP requests
-* **nlohmann/json** — JSON parsing
-* **Google Books API**
-* **Git & GitHub**
-
-## 📂 Project Structure
-
-```text
-Library-Management-OOP/
-│
-├── main.cpp
-├── Library.h / Library.cpp
-├── DatabaseManager.h / DatabaseManager.cpp
-├── BookApiClient.h / BookApiClient.cpp
-├── Book.h / Book.cpp
-├── Member.h / Member.cpp
-├── BorrowRecord.h / BorrowRecord.cpp
-├── TimeUtils.h / TimeUtils.cpp
-│
-└── README.md
-```
-
-| File | Responsibility |
+| Technology | Used for |
 |---|---|
-| `Library` | Applies the library's rules and shows messages to the user |
-| `DatabaseManager` | All reading from and writing to the SQLite database |
-| `BookApiClient` | Communication with the Google Books API |
-| `Book`, `Member`, `BorrowRecord` | Data models |
-| `TimeUtils` | Converting dates to and from text |
+| C++17 | Application code |
+| SQLite3 (C API) | Persistent storage |
+| libcurl | HTTP requests |
+| nlohmann/json | Parsing API responses |
+| Google Books API | Book details |
+| Git | Version control, feature branches |
 
-## 🧩 Architecture
+## Architecture
 
-The `Library` class acts as the central interface of the application.
-
-Instead of requiring the main program or a future GUI to directly manage every individual component, the `Library` class coordinates operations between the database layer and the API client.
-
-```text
-                ┌──────────────┐
-                │     main     │
-                └──────┬───────┘
-                       │
-                ┌──────▼───────┐
-                │   Library    │
-                └──┬────────┬──┘
-                   │        │
-                   ▼        ▼
-     ┌─────────────────┐  ┌───────────────┐
-     │ DatabaseManager │  │ BookApiClient │
-     └────────┬────────┘  └───────┬───────┘
-              │                   │
-              ▼                   ▼
-          SQLite DB        Google Books API
+```
+main.cpp                Menu and user input
+   |
+Library                 Business rules and transactions
+   |
+   |-- BookRepository
+   |-- MemberRepository
+   |-- BorrowRepository
+   |-- PenaltyRepository
+   |        |
+   |     Database       SQLite connection and table creation
+   |
+   |-- BookApiClient    Google Books API requests and JSON parsing
 ```
 
-Each layer has a single responsibility:
+`Book`, `Member`, `BorrowRecord` and `PenaltyRecord` are the data classes passed between the layers. `TimeUtils` converts between dates and text.
 
-* **`DatabaseManager`** only reads and writes data. It does not make business decisions.
-* **`Library`** decides the rules, for example "a member can have only one active borrow" or "a borrowed book cannot be removed".
-* **`main`** is the single place where unexpected errors are caught and reported.
+### Database tables
 
-Errors are handled in two ways:
+- **Books**: `isbn` (primary key), `title`, `author`, `category`, `stock`
+- **Members**: `id` (primary key), `name`, `number`, `mail`
+- **BorrowRecords**: `recordID` (primary key), `memberID`, `isbn`, `borrowDate`, `dueDate`, `returnDate`
+- **Fines**: `recordID` (primary key, references BorrowRecords), `penaltyAmount`, `createdAt`, `paidAt`
 
-* **Expected situations** (book not found, out of stock, member already has a book) return `false` with a clear message.
-* **Unexpected errors** (database failure, network failure, broken API response) are thrown as exceptions and reported in `main`.
+## Techniques
 
-## 🌐 API Integration
+- **Repository pattern:** SQL queries are kept separate from business rules
+- **Dependency injection:** repositories share one `Database` connection, passed by reference
+- **RAII:** the `Database` destructor closes the connection; copying is disabled
+- **Transactions:** borrowing, returning and removing either complete fully or roll back
+- **Prepared statements:** all values are bound as parameters, which prevents SQL injection
+- **Foreign keys:** enforced by SQLite, with records deleted in dependency order
+- **Atomic stock update:** the stock check and decrease happen in a single SQL statement
+- **`std::optional`:** represents missing results, unreturned books and unpaid penalties
+- **`[[nodiscard]]`:** warns when an important return value is ignored
+- **Retry:** API requests are tried up to 3 times on HTTP 429, 500 and 503
+- **Pagination:** lists are read with `LIMIT` and `OFFSET`
+- **`std::chrono`:** due dates and late days
 
-The project uses the **Google Books API** to retrieve book information using ISBN.
+## Build and run
 
-The API client is responsible for:
+Requirements: a C++17 compiler, SQLite3, libcurl and nlohmann/json.
 
-1. Sending HTTP requests using `libcurl`
-2. Checking the HTTP status code of the response
-3. Retrying when the API is temporarily unavailable or rate-limited
-4. Parsing JSON using `nlohmann/json`
-5. Converting the received information into a `Book` object
-
-The API key is stored as an environment variable rather than directly inside the source code.
-
-```text
-ISBN
- │
- ▼
-BookApiClient
- │
- ├── libcurl → HTTP Request
- │
- ▼
-Google Books API
- │
- ▼
-Status code check
- │
- ├── 200 → continue
- ├── 429 / 500 / 503 → wait and retry (up to 3 times)
- └── other → error
- │
- ▼
-JSON Response
- │
- ▼
-nlohmann/json
- │
- ▼
-Book Object
-```
-
-## 💾 Data Persistence
-
-The project uses **SQLite** to store all application data between program executions.
-
-| Table | Columns |
-|---|---|
-| `Books` | `isbn` (primary key), `title`, `author`, `category`, `stock` |
-| `Members` | `id` (primary key), `name`, `number`, `mail` |
-| `BorrowRecords` | `recordID` (primary key), `memberID`, `isbn`, `borrowDate`, `dueDate`, `returnDate` |
-
-A borrow record whose `returnDate` is empty is an active borrow.
-
-Important points about the database layer:
-
-* **Transactions:** Operations made of several steps, such as borrowing (decrease stock and create a record) or returning (set the return date and increase stock), run inside a transaction. If one step fails, all steps are undone, so stock and records never get out of sync.
-* **Safe stock check:** The stock check is done inside the same SQL statement that decreases the stock. This prevents two borrows from taking the same last copy.
-* **Foreign keys:** A borrow record cannot point to a member or book that does not exist.
-* **Prepared statements:** User input is never inserted directly into SQL, which protects against SQL injection.
-
-## ⚙️ How to Run (macOS)
-
-Install the dependencies:
+On macOS:
 
 ```bash
-brew install sqlite curl nlohmann-json
+brew install nlohmann-json
+clang++ -std=c++17 source/*.cpp -I$(brew --prefix)/include -lsqlite3 -lcurl -o library
 ```
 
-Set your Google Books API key:
+On Debian or Ubuntu:
 
 ```bash
-export GOOGLE_BOOKS_API_KEY="your_api_key"
+sudo apt install g++ libsqlite3-dev libcurl4-openssl-dev nlohmann-json3-dev
+g++ -std=c++17 source/*.cpp -lsqlite3 -lcurl -o library
 ```
 
-Build:
+Adding new books needs a Google Books API key:
 
 ```bash
-g++ -std=c++17 -Wall -Wextra main.cpp Book.cpp Member.cpp BorrowRecord.cpp TimeUtils.cpp DatabaseManager.cpp BookApiClient.cpp Library.cpp -I/opt/homebrew/include -I/opt/homebrew/opt/sqlite/include -L/opt/homebrew/opt/sqlite/lib -lcurl -lsqlite3 -o app
+export GOOGLE_BOOKS_API_KEY="your_key"
+./library
 ```
 
-Run with a clean database:
+The other menu options work without a key. Data is saved to `main.db` in the directory the program is run from.
 
-```bash
-rm -f main.db && ./app
-```
+## Known limitations
 
-## 🔮 Planned Improvements
+- No automated tests
+- API requests have no timeout
+- Dates are stored in local time without a time zone, so they can shift by an hour where daylight saving time applies
 
-* [ ] Three user roles: **Admin**, **Librarian**, and **Member**, each with its own permissions
-* [ ] Login with username and password
-* [ ] Password security: passwords stored only as salted hashes (Argon2), never as plain text
-* [ ] REST API so the system can be used over HTTP
-* [ ] Improved penalty system for late returns
-* [ ] RAII-based resource management for database and network resources
-* [ ] Input validation for ISBNs and stored dates
+## AI usage
 
-## 🎯 Purpose
+The interactive menu in `main.cpp` was written with AI (Claude). All other source files, including the architecture, database layer, business rules and API client, were written by hand. This README was also drafted with AI.
 
-This project is primarily a **self-directed learning and portfolio project**.
+## Status
 
-It was built to move beyond basic C++ syntax and gain practical experience with:
-
-* Object-Oriented Programming
-* Class design
-* Separation of responsibilities
-* Relational databases and SQL
-* Transactions and data consistency
-* HTTP/API communication
-* JSON parsing
-* Error handling strategy
-* Git/GitHub workflow
-* Designing a larger C++ application
-
-## 📌 Current Status
-
-**In development.**
-
-The core library management functionality works end to end with SQLite storage and Google Books API integration. User roles, authentication, and a REST API are the next major development steps.
+This was a learning project and is no longer actively developed.
