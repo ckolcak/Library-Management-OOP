@@ -76,26 +76,29 @@ Library                 Business rules and transactions
 
 Requirements: a C++17 compiler, SQLite3, libcurl and nlohmann/json.
 
+Adding new books needs a Google Books API key. Set it first:
+
+```bash
+export GOOGLE_BOOKS_API_KEY="your_key"
+```
+
+Then build and run from the project root.
+
 On macOS:
 
 ```bash
 brew install nlohmann-json
-clang++ -std=c++17 source/*.cpp -I$(brew --prefix)/include -lsqlite3 -lcurl -o library
+clang++ -std=c++17 source/*.cpp -I$(brew --prefix)/include -lsqlite3 -lcurl -o library && ./library
 ```
 
 On Debian or Ubuntu:
 
 ```bash
 sudo apt install g++ libsqlite3-dev libcurl4-openssl-dev nlohmann-json3-dev
-g++ -std=c++17 source/*.cpp -lsqlite3 -lcurl -o library
+g++ -std=c++17 source/*.cpp -lsqlite3 -lcurl -o library && ./library
 ```
 
-Adding new books needs a Google Books API key:
-
-```bash
-export GOOGLE_BOOKS_API_KEY="your_key"
-./library
-```
+After the first build, `./library` is enough to start the program again.
 
 The other menu options work without a key. Data is saved to `main.db` in the directory the program is run from.
 
