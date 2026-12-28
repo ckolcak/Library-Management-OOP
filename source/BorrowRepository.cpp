@@ -3,7 +3,7 @@
 
 void BorrowRepository::startBorrowRecord(const BorrowRecord& br) {
     const char* insertBorrowRecord = "INSERT INTO BorrowRecords (memberID, isbn, borrowDate, dueDate, returnDate)"
-                        "VALUES (?, ?, ?, ?, ?);";
+                                     "VALUES (?, ?, ?, ?, ?);";
 
     sqlite3_stmt* stmt = nullptr;
     int result = sqlite3_prepare_v2(db.handle(), insertBorrowRecord, -1, &stmt, nullptr);
