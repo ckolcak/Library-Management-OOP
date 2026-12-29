@@ -102,12 +102,6 @@ After the first build, `./library` is enough to start the program again.
 
 The other menu options work without a key. Data is saved to `main.db` in the directory the program is run from.
 
-## Known limitations
-
-- No automated tests
-- API requests have no timeout
-- Dates are stored in local time without a time zone, so they can shift by an hour where daylight saving time applies
-
 ## AI usage
 
 The interactive menu in `main.cpp` was written with AI (Claude). All other source files, including the architecture, database layer, business rules and API client, were written by hand. This README was also drafted with AI.
